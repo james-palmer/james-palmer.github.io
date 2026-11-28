@@ -17,6 +17,29 @@
   <link rel="icon" href="Images/Logo/Android%20Logo.png">
   <link rel="apple-touch-icon" href="Images/Logo/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <script>
+    (() => {
+      // Keep local development and deploy previews out of production reports.
+      const productionHosts = [
+        'james-palmer.github.io',
+        'vibrant-lalande-ef3587.netlify.app'
+      ];
+      if (!productionHosts.includes(window.location.hostname)) return;
+
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', 'G-0VMZ0HQPQK', {
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false
+      });
+
+      const analytics = document.createElement('script');
+      analytics.async = true;
+      analytics.src = 'https://www.googletagmanager.com/gtag/js?id=G-0VMZ0HQPQK';
+      document.head.append(analytics);
+    })();
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
