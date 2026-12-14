@@ -1,0 +1,14 @@
+{
+  "name": "lounge-tests",
+  "private": true,
+  "description": "Playwright checks for the interactive Sydney lounge.",
+  "scripts": {
+    "test": "playwright test",
+    "test:chromium": "playwright test --project=chromium-desktop --project=chromium-touch",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0"
+  }
+}
