@@ -1,14 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-const FIXTURE = "/?time=day&month=1&cats=peeking&sound=off";
-const CHAPTERS = [
-  ["atlassian", "Atlassian"],
-  ["rokt", "Rokt"],
-  ["jcdecaux", "JCDecaux"],
-  ["equilend", "EquiLend"],
-  ["lehman-brothers", "Lehman Brothers"]
-];
-
+const FIXTURE = "/?time=day&month=1&cats=peeking";
 const isTouch = (name) => name.endsWith("-touch");
 const isChromium = (name) => name.startsWith("chromium");
 const isDesktop = (name) => name.endsWith("-desktop");
@@ -16,6 +8,8 @@ const isDesktop = (name) => name.endsWith("-desktop");
 function collectErrors(page) {
   const errors = [];
   const missing = [];
+  const analytics = [];
+  const audio = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
@@ -25,7 +19,11 @@ function collectErrors(page) {
       missing.push(`${response.status()} ${response.url()}`);
     }
   });
-  return { errors, missing };
+  page.on("request", (request) => {
+    if (request.url().includes("googletagmanager.com")) analytics.push(request.url());
+    if (request.url().endsWith(".mp3")) audio.push(request.url());
+  });
+  return { errors, missing, analytics, audio };
 }
 
 async function openScene(page, url = FIXTURE) {
@@ -66,28 +64,28 @@ async function controlsAudit(page) {
         if (x > 1 && y > 1) overlapping.push([controls[i].id, controls[j].id, x, y]);
       }
     }
-    return {
-      small,
-      overlapping,
-      overflow: document.documentElement.scrollWidth - window.innerWidth
-    };
+    return { small, overlapping, overflow: document.documentElement.scrollWidth - window.innerWidth };
   });
 }
 
-test.describe("scene and navigation", () => {
-  test("initial room, header and controls hold at this viewport", async ({ page }, testInfo) => {
+test.describe("room and reading page", () => {
+  test("initial room has icon controls, no callout and no modal", async ({ page }, testInfo) => {
     const tracker = collectErrors(page);
-    const requests = [];
-    page.on("request", (request) => requests.push(request.url()));
     await openScene(page);
     await expect(page.locator(".wordmark")).toContainText("James Palmer");
     await expect(page.locator("#work-link")).toHaveAccessibleName("Work");
     await expect(page.locator(".primary-nav a[aria-label='LinkedIn']")).toHaveAccessibleName("LinkedIn");
-    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound off");
-    await expect(page.locator("#sound-toggle")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound on");
+    await expect(page.locator("#sound-toggle")).toHaveAttribute("aria-pressed", "true");
     expect((await page.locator(".primary-nav").innerText()).trim()).toBe("");
     await expect(page.locator("#cats-hint")).toHaveCount(0);
+    await expect(page.locator("dialog")).toHaveCount(0);
     await expect(page.locator("#stage-world")).toHaveAttribute("data-cats", "peeking");
+    await expect(page.locator("#stage-world")).toHaveAttribute("data-theme", "day");
+    await expect(page.locator("#stage-world")).toHaveAttribute("data-lights", "off");
+    await expect(page.locator("#explore")).toBeVisible();
+    await expect(page.locator("#about")).toBeAttached();
+    await expect(page.locator("#work")).toBeAttached();
     const imageSource = await page.locator("#scene-base-image").evaluate((image) => image.currentSrc);
     expect(imageSource).toContain("scene-base-");
 
@@ -95,55 +93,69 @@ test.describe("scene and navigation", () => {
     expect(audit.overflow).toBeLessThanOrEqual(0);
     expect(audit.small).toEqual([]);
     expect(audit.overlapping).toEqual([]);
-    expect(requests.some((url) => url.includes("googletagmanager.com"))).toBe(false);
+    expect(tracker.analytics).toEqual([]);
+    expect(tracker.audio).toEqual([]);
     expect(tracker.missing).toEqual([]);
     expect(tracker.errors).toEqual([]);
 
     if (isTouch(testInfo.project.name)) {
-      const pan = page.locator("#stage-pan");
-      await expect(pan).toBeVisible();
+      await expect(page.locator("#stage-pan")).toBeVisible();
       await expect(page.locator("[data-room-view='sofa']")).toHaveAttribute("aria-current", "true");
     }
   });
 
-  test("Work is linkable, trap-safe and returns focus", async ({ page }, testInfo) => {
+  test("Work scrolls to a complete reading section with no modal", async ({ page }, testInfo) => {
     await openScene(page);
     await activate(page, "#work-link", testInfo.project.name);
-    await expect(page.locator("#work-dialog")).toHaveJSProperty("open", true);
-    await expect(page.locator("#work")).toBeVisible();
-    await expect(page.locator("#work .chapter-list a").first()).toContainText("Atlassian");
-    await expect(page.locator("#work .current-tag")).toHaveText("Current");
-
-    const close = page.locator("#work-dialog .panel-close");
-    for (let i = 0; i < 28; i += 1) {
-      await page.keyboard.press("Tab");
-      expect(await page.evaluate(() => !!document.activeElement.closest("#work-dialog"))).toBe(true);
-    }
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#work-dialog")).toHaveJSProperty("open", false);
-    await expect(page.locator("#work-link")).toBeFocused();
-    await expect.poll(async () => page.evaluate(() => location.hash)).toBe("");
-
-    await activate(page, "#work-link", testInfo.project.name);
-    await activate(page, ".work-overview [data-work-chapter='atlassian']", testInfo.project.name);
-    await expect(page.locator("#atlassian")).toBeVisible();
-    await expect(page).toHaveURL(/#atlassian$/);
-    await activate(page, "#work-dialog .panel-close", testInfo.project.name);
-    await expect(page.locator("#work-dialog")).toHaveJSProperty("open", false);
+    await expect(page).toHaveURL(/#work$/);
+    await expect(page.locator("#work")).toBeInViewport();
+    await expect(page.locator("#work h2")).toHaveText("Work");
+    await expect(page.locator(".work-overview .chapter-list a").first()).toContainText("Atlassian");
+    await expect(page.locator(".current-tag")).toHaveText("Current");
+    await expect(page.locator("dialog")).toHaveCount(0);
 
     await page.goto("/#atlassian", { waitUntil: "networkidle" });
     await page.waitForFunction(() => window.lounge?.enhanced === true);
-    await expect(page.locator("#work-dialog")).toHaveJSProperty("open", true);
-    await expect(page.locator("#atlassian")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#work-dialog")).toHaveJSProperty("open", false);
+    await expect(page).toHaveURL(/#atlassian$/);
+    await expect(page.locator("#atlassian h2")).toBeInViewport();
+    await expect(page.locator("dialog")).toHaveCount(0);
+  });
+
+  test("posters link directly to company pages", async ({ page }) => {
+    test.skip(!isChromium(test.info().project.name) || isTouch(test.info().project.name));
+    await openScene(page);
+    const posters = await page.evaluate(() => [...document.querySelectorAll(".poster-control")].map((link) => ({
+      poster: link.dataset.poster,
+      href: link.href,
+      target: link.target
+    })));
+    expect(posters).toEqual([
+      { poster: "lehman", href: "https://en.wikipedia.org/wiki/Lehman_Brothers", target: "_blank" },
+      { poster: "equilend", href: "https://www.equilend.com/", target: "_blank" },
+      { poster: "jcdecaux", href: "https://www.jcdecaux.com/", target: "_blank" },
+      { poster: "rokt", href: "https://www.rokt.com/", target: "_blank" },
+      { poster: "atlassian", href: "https://www.atlassian.com/", target: "_blank" }
+    ]);
+    await expect(page.locator("dialog")).toHaveCount(0);
+  });
+
+  test("James scrolls to About without a modal", async ({ page }) => {
+    test.skip(!isChromium(test.info().project.name) || isTouch(test.info().project.name));
+    await openScene(page);
+    await activate(page, "#james-control", "chromium-desktop");
+    await expect(page.locator("#about")).toBeInViewport({ ratio: 0.1 });
+    await expect(page.locator("#fallback-about-title")).toBeFocused();
+    await expect(page.locator("#about-copy")).toContainText("I grew up in Essex");
+    await expect(page.locator("dialog")).toHaveCount(0);
   });
 });
 
 test.describe("room interactions", () => {
-  test("cats leave, settle, take a scratch and return", async ({ page }, testInfo) => {
+  test("cats leave, settle, take a scratch and return without flicker crossfades", async ({ page }, testInfo) => {
     test.skip(!isDesktop(testInfo.project.name) && testInfo.project.name !== "chromium-touch");
     await openScene(page);
+    const gaitTransition = await page.locator(".gait-a").first().evaluate((element) => getComputedStyle(element).transitionDuration);
+    expect(gaitTransition).toBe("0s");
     await activate(page, "#cats-control", testInfo.project.name);
     await waitForState(page, { cats: "settled" }, 9000);
     await expect(page.locator("#scratch-white")).toBeVisible();
@@ -154,18 +166,7 @@ test.describe("room interactions", () => {
     await activate(page, "#cats-control", testInfo.project.name);
     await waitForState(page, { cats: "peeking" }, 9000);
     await expect(page.locator("#cats-peek")).toHaveCSS("opacity", "1");
-  });
-
-  test("Work and sound controls stay responsive while the cats move", async ({ page }, testInfo) => {
-    test.skip(!["chromium-desktop", "firefox-desktop", "webkit-desktop"].includes(testInfo.project.name));
-    await openScene(page);
-    await activate(page, "#cats-control", testInfo.project.name);
-    await page.waitForTimeout(650);
-    await activate(page, "#work-link", testInfo.project.name);
-    await expect(page.locator("#work-dialog")).toHaveJSProperty("open", true);
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#sound-toggle")).toBeEnabled();
-    await waitForState(page, { cats: "settled" }, 9000);
+    await expect(page.locator("dialog")).toHaveCount(0);
   });
 
   test("rapid taps do not duplicate the cat sequence or trap an animal", async ({ page }, testInfo) => {
@@ -181,34 +182,41 @@ test.describe("room interactions", () => {
     await expect(page.locator("#cat-tabby-settled")).toHaveCSS("opacity", "1");
   });
 
-  test("smart-home controls, lamp colours and wall switch stay in sync", async ({ page }, testInfo) => {
+  test("lamp and wall switch choose evening with the lamp on", async ({ page }, testInfo) => {
     test.skip(!["chromium-desktop", "firefox-desktop", "webkit-desktop"].includes(testInfo.project.name));
     await openScene(page);
-    await activate(page, "#laptop-control", testInfo.project.name);
-    await expect(page.locator("#home-dialog")).toHaveJSProperty("open", true);
-    await activate(page, "[data-lamp='blue']", testInfo.project.name);
-    await expect(page.locator("#home-last")).toContainText("Lamp blue");
-    await expect(page.locator("#lamp-shade-overlay")).toHaveCSS("opacity", "1");
-    await page.keyboard.press("Escape");
+    await expect.poll(async () => state(page)).toMatchObject({ theme: "day", lamp: "off", lights: false });
+    await activate(page, "#lamp-control", testInfo.project.name);
+    await expect.poll(async () => state(page)).toMatchObject({ theme: "evening", lamp: "warm", lights: true });
+    await expect(page.locator("html")).toHaveClass(/theme-evening/);
+    await expect(page.locator("#lamp-lights")).toHaveCSS("opacity", "1");
+    await expect(page.locator("#lamp-control")).toHaveAttribute("aria-label", "Switch to daylight");
 
     await activate(page, "#switch-control", testInfo.project.name);
-    await expect(page.locator("#stage-world")).toHaveAttribute("data-lights", "off");
-    await expect(page.locator("#home-last")).toBeHidden();
-    await expect(page.locator("#laptop-glow")).not.toHaveCSS("opacity", "0");
+    await expect.poll(async () => state(page)).toMatchObject({ theme: "day", lamp: "off", lights: false });
+    await page.evaluate(() => window.lounge.actions.reset());
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.lounge.actions.theme("day"));
     await activate(page, "#switch-control", testInfo.project.name);
-    await expect(page.locator("#stage-world")).toHaveAttribute("data-lights", "on");
-    await expect(page.locator("#stage-world")).toHaveAttribute("data-lamp", "blue");
-
-    await activate(page, "#lamp-control", testInfo.project.name);
-    await expect(page.locator("#stage-world")).toHaveAttribute("data-lamp", "off");
-    await expect(page.locator("#stage-world")).toHaveAttribute("data-lights", "off");
-    await activate(page, "#lamp-control", testInfo.project.name);
-    await expect(page.locator("#stage-world")).toHaveAttribute("data-lamp", "warm");
+    await expect.poll(async () => state(page)).toMatchObject({ theme: "evening", lamp: "warm", lights: true });
+    await expect(page.locator("dialog")).toHaveCount(0);
   });
-});
 
-test.describe("signature toys", () => {
-  test("padel, globe and the flag quiz complete and replay", async ({ page }) => {
+  test("sound is on by default but waits for a gesture, then mutes cleanly", async ({ page }, testInfo) => {
+    test.skip(!["chromium-desktop", "firefox-desktop", "webkit-desktop"].includes(testInfo.project.name));
+    const tracker = collectErrors(page);
+    await openScene(page);
+    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound on");
+    expect(tracker.audio).toEqual([]);
+    await activate(page, "#lamp-control", testInfo.project.name);
+    await expect.poll(async () => state(page)).toMatchObject({ soundReady: true });
+    await expect.poll(async () => (await state(page)).audioActive).toBeGreaterThan(0);
+    await activate(page, "#sound-toggle", testInfo.project.name);
+    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound off");
+    await expect.poll(async () => (await state(page)).audioActive).toBe(0);
+  });
+
+  test("padel and globe stay in-room, with no quiz modal", async ({ page }) => {
     test.skip(test.info().project.name !== "chromium-desktop");
     await openScene(page);
     await activate(page, "#padel-control", "chromium-desktop");
@@ -219,18 +227,14 @@ test.describe("signature toys", () => {
     expect(await page.locator("#ball-layer").count()).toBe(1);
 
     await activate(page, "#globe-control", "chromium-desktop");
-    await waitForState(page, { quizUnlocked: true }, 7000);
-    await expect(page.locator("#globe-note")).toBeVisible();
-    await activate(page, "#quiz-link", "chromium-desktop");
-    await expect(page.locator("#quiz-dialog")).toHaveJSProperty("open", true);
-    await expect(page.locator("[data-quiz-option]")).toHaveCount(3);
-    await activate(page, "[data-quiz-option='0']", "chromium-desktop");
-    await expect(page.locator("#quiz-feedback")).toContainText("Australia");
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#quiz-dialog")).toHaveJSProperty("open", false);
+    await expect(page.locator("#globe-note")).toBeVisible({ timeout: 6000 });
+    await expect(page.locator("#globe-note")).toContainText("Made in Essex");
+    await expect(page.locator("#globe-note a[href*='flagbreaker']")).toBeVisible();
+    await expect(page.locator("#quiz-link")).toHaveCount(0);
+    await expect(page.locator("dialog")).toHaveCount(0);
   });
 
-  test("family drawing, Spurs scarf and vacuum have visible actions", async ({ page }) => {
+  test("drawing, scarf and vacuum have visible actions", async ({ page }) => {
     test.skip(test.info().project.name !== "chromium-desktop");
     await openScene(page);
     await activate(page, "#drawing-control", "chromium-desktop");
@@ -241,30 +245,12 @@ test.describe("signature toys", () => {
     await page.locator("#spurs-note .note-close").click();
     await expect(page.locator("#spurs-note")).toBeHidden();
 
-    await activate(page, "#laptop-control", "chromium-desktop");
-    await activate(page, "#home-vacuum", "chromium-desktop");
+    await page.locator("#explore").scrollIntoViewIfNeeded();
+    await page.locator("#home-vacuum").click();
     await waitForState(page, { vacuum: true }, 3000);
     await expect(page.locator("#vacuum-layer")).toHaveCSS("opacity", "1");
     await waitForState(page, { vacuum: false }, 7000);
-  });
-
-  test("sound stays muted until a gesture, then caps and mutes cleanly", async ({ page }) => {
-    test.skip(!["chromium-desktop", "firefox-desktop", "webkit-desktop"].includes(test.info().project.name));
-    const requests = [];
-    page.on("request", (request) => {
-      if (request.url().endsWith(".mp3")) requests.push(request.url());
-    });
-    await openScene(page);
-    expect(requests).toEqual([]);
-    await activate(page, "#sound-toggle", test.info().project.name);
-    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound on");
-    await expect(page.locator("#sound-toggle")).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(async () => state(page)).toMatchObject({ soundReady: true });
-    await activate(page, "#scarf-control", test.info().project.name);
-    await expect.poll(async () => (await state(page)).audioActive).toBeGreaterThan(0);
-    await activate(page, "#sound-toggle", test.info().project.name);
-    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound off");
-    await expect.poll(async () => (await state(page)).audioActive).toBe(0);
+    await expect(page.locator("dialog")).toHaveCount(0);
   });
 });
 
@@ -274,41 +260,37 @@ test.describe("persistence and fallbacks", () => {
     await openScene(page);
     await activate(page, "#cats-control", "chromium-desktop");
     await waitForState(page, { cats: "settled" }, 9000);
-    await activate(page, "#laptop-control", "chromium-desktop");
-    await activate(page, "[data-lamp='pink']", "chromium-desktop");
-    await activate(page, "[data-theme-setting='evening']", "chromium-desktop");
-    await page.keyboard.press("Escape");
+    await activate(page, "#lamp-control", "chromium-desktop");
+    await page.waitForTimeout(300);
     await activate(page, "#sound-toggle", "chromium-desktop");
-    await page.waitForTimeout(900);
-    await activate(page, "#explore-open", "chromium-desktop");
+    await page.locator("#explore").scrollIntoViewIfNeeded();
     await page.locator("#shortcuts-toggle").check();
     await page.locator("#explore-pause").click();
-    await page.keyboard.press("Escape");
+    await page.waitForTimeout(250);
 
     await page.goto("/", { waitUntil: "networkidle" });
     await page.waitForFunction(() => window.lounge?.enhanced === true);
     await expect.poll(async () => state(page)).toMatchObject({
       cats: "settled",
-      lamp: "pink",
       theme: "evening",
-      sound: true,
+      sound: false,
       shortcuts: true,
       paused: true
     });
-    await expect(page.locator("#pause-toggle")).toHaveText("Resume motion");
-    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound on");
+    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound off");
+    await expect(page.locator("#explore-pause")).toHaveText("Resume motion");
 
     await page.evaluate(() => localStorage.setItem("unrelated.key", "keep"));
-    await activate(page, "#explore-open", "chromium-desktop");
-    await activate(page, "#explore-reset", "chromium-desktop");
+    await page.locator("#explore").scrollIntoViewIfNeeded();
+    await page.locator("#explore-reset").click();
     await expect.poll(async () => state(page)).toMatchObject({
       cats: "peeking",
-      lamp: "warm",
       themeSetting: "auto",
-      sound: false,
+      sound: true,
       shortcuts: false,
       paused: false
     });
+    await expect(page.locator("#sound-toggle")).toHaveAccessibleName("Sound on");
     expect(await page.evaluate(() => localStorage.getItem("jp.lounge.v1"))).toBeNull();
     expect(await page.evaluate(() => localStorage.getItem("unrelated.key"))).toBe("keep");
   });
@@ -335,7 +317,7 @@ test.describe("persistence and fallbacks", () => {
     await blocked.close();
   });
 
-  test("failed artwork keeps the reading page instead of the empty room", async ({ browser }) => {
+  test("failed artwork keeps the reading page instead of an empty room", async ({ browser }) => {
     test.skip(test.info().project.name !== "chromium-desktop");
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = await context.newPage();
@@ -355,6 +337,7 @@ test.describe("persistence and fallbacks", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#fallback")).toBeVisible();
     await expect(page.locator(".scene-shell")).toBeHidden();
+    await expect(page.locator(".explore-section")).toBeHidden();
     await expect(page.locator(".skip-link")).toHaveAttribute("href", "#fallback");
     await expect(page.locator("#work h2")).toHaveText("Work");
     await expect(page.locator("#atlassian")).toBeVisible();
@@ -371,27 +354,23 @@ test.describe("persistence and fallbacks", () => {
     await activate(page, "#cats-control", "chromium-desktop");
     await expect.poll(async () => state(page)).toMatchObject({ cats: "settled" });
     await expect(page.locator("#cat-white-settled")).toHaveCSS("opacity", "1");
-    await page.evaluate(() => window.lounge.actions.pause(false));
     await activate(page, "#padel-control", "chromium-desktop");
     await expect(page.locator("#stage-world")).toHaveAttribute("data-ball", "basket");
     await activate(page, "#globe-control", "chromium-desktop");
     await expect(page.locator("#globe-note")).toBeVisible();
     await context.close();
   });
-});
 
-test.describe("season and recovery", () => {
   test("December window lights follow Sydney month and can be hidden", async ({ page }) => {
     test.skip(test.info().project.name !== "chromium-desktop");
     await openScene(page, "/?time=evening&month=12&cats=peeking&sound=off");
     await expect(page.locator("#string-lights")).toHaveCSS("opacity", "0.92");
-    await activate(page, "#laptop-control", "chromium-desktop");
+    await page.locator("#explore").scrollIntoViewIfNeeded();
     await expect(page.locator("#season-block")).toBeVisible();
     await expect(page.locator("#season-switch")).toHaveAttribute("aria-checked", "true");
-    await activate(page, "#season-switch", "chromium-desktop");
+    await page.locator("#season-switch").click();
     await expect(page.locator("#season-switch")).toHaveAttribute("aria-checked", "false");
     await expect(page.locator("#string-lights")).toHaveCSS("opacity", "0");
-    await page.keyboard.press("Escape");
 
     await page.reload({ waitUntil: "networkidle" });
     await page.waitForFunction(() => window.lounge?.enhanced === true);
@@ -399,7 +378,7 @@ test.describe("season and recovery", () => {
 
     await page.goto("/?time=day&month=1&cats=peeking&sound=off", { waitUntil: "networkidle" });
     await page.waitForFunction(() => window.lounge?.enhanced === true);
-    await activate(page, "#laptop-control", "chromium-desktop");
+    await page.locator("#explore").scrollIntoViewIfNeeded();
     await expect(page.locator("#season-block")).toBeHidden();
   });
 
@@ -408,8 +387,8 @@ test.describe("season and recovery", () => {
     await openScene(page);
     await activate(page, "#cats-control", "chromium-desktop");
     await expect.poll(async () => state(page)).toMatchObject({ catSurface: "leaving" });
-    await activate(page, "#explore-open", "chromium-desktop");
-    await activate(page, "#explore-reset", "chromium-desktop");
+    await page.locator("#explore").scrollIntoViewIfNeeded();
+    await page.locator("#explore-reset").click();
     await expect.poll(async () => state(page)).toMatchObject({ cats: "peeking", catSurface: "peeking" });
     await expect(page.locator("#cats-peek")).toHaveCSS("opacity", "1");
     await expect(page.locator("#door-panel")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
@@ -444,7 +423,7 @@ test.describe("phones and landscape", () => {
     await page.waitForTimeout(400);
     await page.locator("#stage-pan").evaluate((pan) => pan.scrollTo({ left: 0, behavior: "auto" }));
     await page.waitForTimeout(300);
-    await page.focus("#padel-control");
+    await page.locator("#padel-control").focus();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.activeElement.id)).toBe("padel-control");
     expect(await page.evaluate(() => document.querySelector("#stage-pan").scrollLeft)).toBeGreaterThan(300);
@@ -489,6 +468,7 @@ test.describe("project review matrix", () => {
       const stage = await page.locator("#stage-fit").boundingBox();
       expect(stage.width).toBeGreaterThan(0);
       expect(stage.height).toBeGreaterThan(0);
+      expect(await page.locator("dialog").count()).toBe(0);
       await context.close();
     }
   });

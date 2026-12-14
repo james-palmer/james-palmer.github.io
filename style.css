@@ -310,7 +310,110 @@ html.is-enhanced .scene-shell {
 }
 
 html.is-enhanced .fallback {
+  display: block;
+  padding-block: 3.25rem 4.5rem;
+  border-top: 1px solid var(--line);
+}
+
+html.is-enhanced .fallback > .fallback-kicker,
+html.is-enhanced .fallback > h1,
+html.is-enhanced .fallback > .fallback-lede,
+html.is-enhanced .fallback > .fallback-status {
   display: none;
+}
+
+html.is-enhanced {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.is-enhanced {
+    scroll-behavior: auto;
+  }
+}
+
+.explore-section {
+  display: none;
+  width: min(calc(100% - 3rem), 46rem);
+  margin-inline: auto;
+  padding-block: 3.25rem 1rem;
+}
+
+html.is-enhanced .explore-section {
+  display: block;
+}
+
+.explore-section h2 {
+  margin-bottom: 0.8rem;
+  color: var(--navy);
+  font: 700 clamp(1.7rem, 4vw, 2.4rem)/1.15 "Arial Rounded MT Bold", "SF Pro Rounded", "Avenir Next", system-ui, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.explore-section > .panel-kicker {
+  margin-bottom: 0.55rem;
+}
+
+.explore-section .panel-lede {
+  max-width: 34rem;
+}
+
+.explore-section .explore-actions {
+  margin-top: 1.2rem;
+}
+
+.explore-actions a,
+.explore-actions button {
+  display: flex;
+  align-items: center;
+  min-height: 3.4rem;
+  padding: 0.55rem 1.1rem 0.55rem 0;
+  color: #263953;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.explore-actions a::before,
+.explore-actions button::before {
+  content: "✦";
+  margin-right: 0.55rem;
+  color: #9b542c;
+  font-size: 0.8em;
+}
+
+.explore-actions a:hover,
+.explore-actions button:hover {
+  color: #8b4022;
+}
+
+.explore-section .home-block {
+  margin-top: 1.3rem;
+}
+
+.explore-section .time-note {
+  margin-top: 1rem;
+}
+
+.back-to-room {
+  margin-top: 1.5rem;
+  font-size: 0.82rem;
+}
+
+.back-to-room a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.explore-open {
+  text-decoration: none;
 }
 
 .lounge {
@@ -560,7 +663,7 @@ html.is-enhanced .fallback {
 }
 
 .gait {
-  transition: opacity 90ms linear;
+  transition: none;
 }
 
 html.dialog-open {

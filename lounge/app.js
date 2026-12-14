@@ -6,22 +6,13 @@ const PREF_KEY = "jp.lounge.v1";
 const SYDNEY = "Australia/Sydney";
 const DEFAULT_PREFS = Object.freeze({
   cats: "peeking",
-  lamp: "warm",
-  lights: true,
   theme: "auto",
-  sound: false,
+  sound: true,
   shortcuts: false,
   paused: false,
   stringLightsHidden: false
 });
 
-const CHAPTERS = [
-  ["atlassian", "Atlassian"],
-  ["rokt", "Rokt"],
-  ["jcdecaux", "JCDecaux"],
-  ["equilend", "EquiLend"],
-  ["lehman-brothers", "Lehman Brothers"]
-];
 
 const CAT_POINTS = {
   whiteStart: [1320, 648],
@@ -41,8 +32,7 @@ const query = {
   cats: params.get("cats"),
   sound: params.get("sound"),
   shortcuts: params.get("shortcuts"),
-  paused: params.get("paused"),
-  storage: params.get("storage")
+  paused: params.get("paused")
 };
 
 const dom = {
@@ -57,16 +47,7 @@ const dom = {
   stagePan: $("#stage-pan"),
   stageWorld: $("#stage-world"),
   baseImage: $("#scene-base-image"),
-  workContent: $("#work-content"),
-  aboutCopy: $("#about-copy"),
-  aboutCopyTarget: $("#about-copy-target"),
-  workDialog: $("#work-dialog"),
-  workPanelBody: $("#work-panel-body"),
-  aboutDialog: $("#about-dialog"),
-  homeDialog: $("#home-dialog"),
-  exploreDialog: $("#explore-dialog"),
-  quizDialog: $("#quiz-dialog"),
-  quizContent: $("#quiz-content"),
+  exploreSection: $("#explore"),
   live: $("#live"),
   soundToggle: $("#sound-toggle"),
   workLink: $("#work-link"),
@@ -98,25 +79,16 @@ const dom = {
   scarfFringe: $(".scarf-fringe"),
   spursNote: $("#spurs-note"),
   globeNote: $("#globe-note"),
-  quizLink: $("#quiz-link"),
   sceneTooltip: $("#scene-tooltip"),
-  lightsSwitch: $("#lights-switch"),
-  homeLast: $("#home-last"),
-  homeCats: $("#home-cats"),
   homeVacuum: $("#home-vacuum"),
   vacuumStatus: $("#vacuum-status"),
   seasonBlock: $("#season-block"),
   seasonSwitch: $("#season-switch"),
   sydneyTime: $("#sydney-time"),
-  pauseToggle: $("#pause-toggle"),
   explorePause: $("#explore-pause"),
-  resetRoom: $("#reset-room"),
   exploreReset: $("#explore-reset"),
   exploreCats: $("#explore-cats"),
-  exploreQuiz: $("#explore-quiz"),
   shortcutsToggle: $("#shortcuts-toggle"),
-  lampButtons: $$("[data-lamp]"),
-  themeButtons: $$("[data-theme-setting]"),
   mobileViewButtons: $$("[data-room-view]"),
   objectControls: $$(".object-control"),
   posterControls: $$(".poster-control")
@@ -135,11 +107,6 @@ const state = {
   vacuumActive: false,
   idleActive: false,
   ballInBasket: false,
-  lastLit: "warm",
-  lastAction: null,
-  quizUnlocked: false,
-  activeDialog: null,
-  returnFocus: null,
   soundReady: false,
   audioError: false,
   storageAvailable: true,
@@ -153,11 +120,8 @@ const state = {
   gaitTimers: new Map(),
   noteTimer: null,
   view: "sofa",
-  workView: null,
-  workHistoryPushed: false,
   drag: null,
   suppressClickUntil: 0,
-  pointerTimer: null,
   pointerLookTimer: null
 };
 
@@ -182,16 +146,12 @@ function validatePrefs(input) {
   const out = {};
 
   if (["peeking", "settled"].includes(input.cats)) out.cats = input.cats;
-  if (["warm", "pink", "blue", "off"].includes(input.lamp)) out.lamp = input.lamp;
-  if (typeof input.lights === "boolean") out.lights = input.lights;
   if (["auto", "day", "evening"].includes(input.theme)) out.theme = input.theme;
   if (typeof input.sound === "boolean") out.sound = input.sound;
   if (typeof input.shortcuts === "boolean") out.shortcuts = input.shortcuts;
   if (typeof input.paused === "boolean") out.paused = input.paused;
   if (typeof input.stringLightsHidden === "boolean") out.stringLightsHidden = input.stringLightsHidden;
 
-  if (out.lamp === "off") out.lights = false;
-  if (out.lights === false) out.lamp = "off";
   return out;
 }
 
@@ -210,8 +170,6 @@ function savePreferences() {
   const data = {
     v: 1,
     cats: state.catStatePermanent(),
-    lamp: state.lamp,
-    lights: state.lights,
     theme: state.theme,
     sound: state.sound,
     shortcuts: state.shortcuts,
@@ -251,12 +209,8 @@ function initialiseState() {
   const prefs = applyQueryPreferences(loadPreferences());
   Object.assign(state, prefs, {
     catTarget: prefs.cats || "peeking",
-    lastLit: prefs.lamp && prefs.lamp !== "off" ? prefs.lamp : "warm",
     month: query.month ? clampMonth(Number(query.month)) : sydneyParts().month,
   });
-
-  if (state.lamp === "off") state.lights = false;
-  if (!state.lights) state.lamp = "off";
   state.seasonal = state.month === 12;
 }
 
@@ -340,17 +294,47 @@ function updateSoundUI() {
   if (soundAction) soundAction.textContent = state.sound ? "Mute the room" : "Turn sound on";
 }
 
+function updateLightControls() {
+  const evening = state.effectiveTheme === "evening";
+  state.lights = evening;
+  state.lamp = evening ? "warm" : "off";
+  dom.stageWorld.style.setProperty("--lamp-color", "#f5a34f");
+  dom.stageWorld.style.setProperty("--lamp-glow", "#ffc46b");
+  dom.stageWorld.classList.toggle("lights-off", !evening);
+  dom.stageWorld.dataset.lamp = state.lamp;
+  dom.stageWorld.dataset.lights = evening ? "on" : "off";
+
+  const shade = $("#lamp-shade-overlay");
+  if (shade) {
+    // The approved shade is always orange; daylight simply leaves it unlit.
+    shade.style.opacity = "0";
+    shade.style.filter = "none";
+  }
+
+  const label = evening ? "Switch to daylight" : "Switch to evening light";
+  const lamp = $("#lamp-control");
+  const roomSwitch = $("#switch-control");
+  if (lamp) {
+    lamp.setAttribute("aria-label", label);
+    lamp.dataset.tooltip = evening ? "Daylight" : "Evening lamp";
+  }
+  if (roomSwitch) {
+    roomSwitch.setAttribute("aria-label", label);
+    roomSwitch.dataset.tooltip = evening ? "Daylight" : "Evening lamp";
+  }
+}
+
 function applyTheme(theme, { persist = true, announcement = "" } = {}) {
   state.effectiveTheme = theme;
   dom.html.classList.toggle("theme-evening", theme === "evening");
   dom.stageWorld.dataset.theme = theme;
-  dom.themeButtons.forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.themeSetting === state.theme));
-  });
+  updateLightControls();
   const now = sydneyParts();
-  dom.sydneyTime.textContent = state.theme === "auto"
-    ? `Sydney ${now.clock} · ${theme === "day" ? "daylight" : "evening"}`
-    : `Sydney ${now.clock} · ${theme} light`;
+  if (dom.sydneyTime) {
+    dom.sydneyTime.textContent = state.theme === "auto"
+      ? `Sydney ${now.clock} · ${theme === "day" ? "daylight" : "evening"}`
+      : `Sydney ${now.clock} · ${theme} light`;
+  }
   if (persist) savePreferences();
   if (announcement) announce(announcement);
 }
@@ -362,142 +346,30 @@ function refreshTheme() {
 
 function applySeason() {
   state.seasonal = state.month === 12;
+  if (!dom.stageWorld) return;
   dom.stageWorld.classList.toggle("seasonal", state.seasonal);
   dom.stageWorld.classList.toggle("string-lights-hidden", state.stringLightsHidden);
   dom.stageWorld.dataset.seasonal = String(state.seasonal);
-  dom.seasonBlock.hidden = !state.seasonal;
-  dom.seasonSwitch.setAttribute("aria-checked", String(state.seasonal && !state.stringLightsHidden));
-  dom.seasonSwitch.querySelector(".switch-label").textContent = state.seasonal && !state.stringLightsHidden ? "On" : "Off";
+  if (dom.seasonBlock) dom.seasonBlock.hidden = !state.seasonal;
+  if (dom.seasonSwitch) {
+    dom.seasonSwitch.setAttribute("aria-checked", String(state.seasonal && !state.stringLightsHidden));
+    dom.seasonSwitch.querySelector(".switch-label").textContent = state.seasonal && !state.stringLightsHidden ? "On" : "Off";
+  }
 }
 
-function applyLighting({ persist = true, announcement = "" } = {}) {
-  const palette = {
-    warm: ["#f5a34f", "#ffc46b"],
-    pink: ["#ff7fae", "#ff9ac2"],
-    blue: ["#7ab8ff", "#86c8ff"],
-    off: ["#6f5e54", "#8b776c"]
-  };
-  const colors = palette[state.lamp] || palette.warm;
-  dom.stageWorld.style.setProperty("--lamp-color", colors[0]);
-  dom.stageWorld.style.setProperty("--lamp-glow", colors[1]);
-  dom.stageWorld.classList.toggle("lights-off", !state.lights);
-  dom.stageWorld.dataset.lamp = state.lamp;
-  dom.stageWorld.dataset.lights = state.lights ? "on" : "off";
-
-  const shade = $("#lamp-shade-overlay");
-  if (shade) {
-    const tinted = state.lights && state.lamp !== "warm";
-    shade.style.opacity = state.lights
-      ? (tinted ? "1" : "0")
-      : "0.92";
-    if (!state.lights) {
-      shade.style.filter = "brightness(.35) saturate(.35)";
-    } else if (state.lamp === "pink") {
-      shade.style.filter = "hue-rotate(-55deg) saturate(1.55) brightness(1.08)";
-    } else if (state.lamp === "blue") {
-      shade.style.filter = "hue-rotate(190deg) saturate(1.5) brightness(1.08)";
-    } else {
-      shade.style.filter = "none";
-    }
-  }
-
-  dom.lightsSwitch.setAttribute("aria-checked", String(state.lights));
-  dom.lightsSwitch.querySelector(".switch-label").textContent = state.lights ? "On" : "Off";
-  $("#switch-control").setAttribute("aria-label", state.lights ? "Turn room lights off" : "Turn room lights on");
-  $("#switch-control").dataset.tooltip = state.lights ? "Turn lights off" : "Turn lights on";
-  dom.lampButtons.forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.lamp === state.lamp));
+function toggleEveningLight() {
+  hideNotes();
+  const next = state.effectiveTheme === "evening" ? "day" : "evening";
+  state.theme = next;
+  applyTheme(next, {
+    persist: true,
+    announcement: next === "evening" ? "Evening light, lamp on." : "Daylight."
   });
-
-  if (state.lights) {
-    dom.homeLast.hidden = false;
-    if (!state.lastAction) state.lastAction = { text: `Lamp ${state.lamp === "off" ? "on" : state.lamp}`, time: sydneyParts().clock };
-    dom.homeLast.textContent = `${state.lastAction.text} · ${state.lastAction.time}`;
-  } else {
-    dom.homeLast.hidden = true;
-  }
-
-  dom.seasonSwitch.setAttribute("aria-checked", String(state.seasonal && !state.stringLightsHidden));
-  dom.seasonSwitch.querySelector(".switch-label").textContent = state.seasonal && !state.stringLightsHidden ? "On" : "Off";
-
-  if (persist) savePreferences();
-  if (announcement) announce(announcement);
-}
-
-function setLastAction(text) {
-  state.lastAction = { text, time: sydneyParts().clock };
-  if (state.lights) {
-    dom.homeLast.hidden = false;
-    dom.homeLast.textContent = `${state.lastAction.text} · ${state.lastAction.time}`;
-  } else {
-    dom.homeLast.hidden = true;
-  }
-}
-
-function setLights(on, { source = "room", announcement = "" } = {}) {
-  if (on) {
-    if (!state.lights) {
-      state.lights = true;
-      state.lamp = state.lastLit || "warm";
-      setLastAction("Lights restored");
-    }
-  } else {
-    if (state.lights) {
-      state.lamp = "off";
-      state.lights = false;
-      state.lastAction = null;
-    }
-  }
-  if (source === "room") {
-    applyLighting({ persist: true, announcement: announcement || (on ? "Room lights on." : "Room lights off.") });
-  } else {
-    applyLighting({ persist: true, announcement });
-  }
-  if (on) setLastAction(source === "restore" ? "Lights restored" : "Room lights on");
-  else dom.homeLast.hidden = true;
-}
-
-function setLamp(color, { announcement = "" } = {}) {
-  if (color === "off") {
-    state.lamp = "off";
-    state.lights = false;
-    state.lastAction = null;
-    dom.homeLast.hidden = true;
-    applyLighting({ persist: true, announcement: announcement || "Desk lamp off." });
-    return;
-  }
-  state.lamp = color;
-  state.lights = true;
-  state.lastLit = color;
-  setLastAction(`Lamp ${color === "warm" ? "warm" : color}`);
-  applyLighting({ persist: true, announcement: announcement || `Desk lamp ${color}.` });
   playSound("chime");
 }
 
-function cycleLamp() {
-  hideNotes();
-  if (!state.lights) {
-    setLamp("warm", { announcement: "Desk lamp warm." });
-    return;
-  }
-  const order = ["warm", "pink", "blue", "off"];
-  const index = order.indexOf(state.lamp);
-  const next = order[(index + 1) % order.length];
-  setLamp(next);
-  if (next !== "off") setLastAction(`Lamp ${next}`);
-}
-
 function toggleTheme() {
-  const next = state.effectiveTheme === "day" ? "evening" : "day";
-  state.theme = next;
-  applyTheme(next, { persist: true, announcement: next === "day" ? "Daylight." : "Evening light." });
-}
-
-function setThemeSetting(setting) {
-  if (!["auto", "day", "evening"].includes(setting)) return;
-  state.theme = setting;
-  const next = effectiveThemeForSetting(setting);
-  applyTheme(next, { persist: true, announcement: setting === "auto" ? "Sydney time, auto." : `${setting === "day" ? "Day" : "Evening"} light.` });
+  toggleEveningLight();
 }
 
 function setCatsData(value) {
@@ -518,8 +390,7 @@ function setCatButtonsForState(catState) {
   const label = settled ? "Call the cats back" : "Let the cats out";
   dom.catsControl.setAttribute("aria-label", label);
   dom.catsControl.dataset.tooltip = label;
-  dom.homeCats.textContent = label;
-  dom.exploreCats.textContent = label;
+  if (dom.exploreCats) dom.exploreCats.textContent = label;
   dom.scratchWhite.hidden = !settled || state.busyCat;
   dom.scratchTabby.hidden = !settled || state.busyCat;
   setCatsData(catState);
@@ -581,7 +452,7 @@ function startGait(group) {
     flip = !flip;
     a.style.opacity = flip ? "0" : "1";
     b.style.opacity = flip ? "1" : "0";
-  }, 115);
+  }, 150);
   state.gaitTimers.set(key, timer);
 }
 
@@ -719,8 +590,6 @@ function cancelGlobeMotion() {
   dom.globeSpin.style.opacity = "0";
   dom.globeImage.style.opacity = "1";
   dom.globeRoute.style.opacity = "0";
-  state.quizUnlocked = true;
-  updateQuizAvailability();
   showNote(dom.globeNote);
 }
 
@@ -1070,8 +939,6 @@ async function globeAction() {
   hideNotes();
   cancelIdleMotion();
   cancelVacuum();
-  state.quizUnlocked = true;
-  updateQuizAvailability();
   if (state.paused || reduced()) {
     showNote(dom.globeNote);
     announce("Made in Essex. Now based in Sydney.");
@@ -1108,7 +975,7 @@ async function globeAction() {
     dom.globeSpin.style.opacity = "0";
     dom.globeImage.style.opacity = "1";
     showNote(dom.globeNote);
-    announce("Made in Essex. Now based in Sydney. The flag quiz is ready by the globe.");
+    announce("Made in Essex. Now based in Sydney.");
   } finally {
     state.busyGlobe = false;
   }
@@ -1173,8 +1040,6 @@ function scheduleBlink() {
 
 function setPauseAppearance() {
   const label = state.paused ? "Resume motion" : "Pause motion";
-  dom.pauseToggle.textContent = label;
-  dom.pauseToggle.setAttribute("aria-pressed", String(state.paused));
   dom.explorePause.textContent = label;
   dom.explorePause.setAttribute("aria-pressed", String(state.paused));
   dom.stageWorld.dataset.paused = String(state.paused);
@@ -1188,7 +1053,7 @@ function scheduleIdle(delay = 24000 + Math.random() * 12000) {
 }
 
 function idleBlocked() {
-  return state.paused || reduced() || document.hidden || state.activeDialog || state.busyCat || state.busyPadel || state.busyGlobe || state.busyDrawing || state.vacuumActive || state.idleActive;
+  return state.paused || reduced() || document.hidden || state.busyCat || state.busyPadel || state.busyGlobe || state.busyDrawing || state.vacuumActive || state.idleActive;
 }
 
 async function idleBeat() {
@@ -1436,293 +1301,6 @@ async function playSound(name) {
   }
 }
 
-function buildWorkNavigation() {
-  CHAPTERS.forEach(([id, title], index) => {
-    const chapter = document.getElementById(id);
-    if (!chapter || chapter.querySelector(".chapter-nav")) return;
-    const nav = document.createElement("div");
-    nav.className = "chapter-nav";
-    const prev = index === 0 ? null : CHAPTERS[index - 1];
-    const next = index === CHAPTERS.length - 1 ? null : CHAPTERS[index + 1];
-    if (prev) {
-      const link = document.createElement("a");
-      link.href = `#${prev[0]}`;
-      link.dataset.workChapter = prev[0];
-      link.innerHTML = `<span>Previous</span>${prev[1]}`;
-      nav.append(link);
-    } else {
-      const blank = document.createElement("span");
-      blank.setAttribute("aria-hidden", "true");
-      nav.append(blank);
-    }
-    if (next) {
-      const link = document.createElement("a");
-      link.href = `#${next[0]}`;
-      link.dataset.workChapter = next[0];
-      link.innerHTML = `<span>Next</span>${next[1]}`;
-      nav.append(link);
-    } else {
-      const link = document.createElement("a");
-      link.href = "#work";
-      link.dataset.workOverview = "";
-      link.innerHTML = "<span>Return</span>All work";
-      nav.append(link);
-    }
-    chapter.append(nav);
-  });
-}
-
-function prepareWorkContent() {
-  dom.workPanelBody.append(dom.workContent);
-  dom.aboutCopyTarget.append(dom.aboutCopy);
-  buildWorkNavigation();
-  $$(".work-chapter", dom.workContent).forEach((chapter) => { chapter.hidden = true; });
-  const overview = $("#work", dom.workContent);
-  if (overview) overview.hidden = false;
-  dom.workContent.classList.add("is-enhanced");
-}
-
-function renderWorkView(view, { focus = false, push = false } = {}) {
-  const validChapter = CHAPTERS.some(([id]) => id === view);
-  const overview = $("#work", dom.workContent);
-  if (!overview) return;
-  const showOverview = !validChapter;
-  overview.hidden = !showOverview;
-  $$(".work-chapter", dom.workContent).forEach((chapter) => {
-    chapter.hidden = showOverview || chapter.id !== view;
-  });
-  state.workView = showOverview ? "work" : view;
-  dom.workPanelBody.scrollTop = 0;
-
-  if (focus) {
-    const heading = showOverview ? overview.querySelector("h2") : document.querySelector(`#${view} h2`);
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-    }
-  }
-  if (push) {
-    const hash = showOverview ? "#work" : `#${view}`;
-    history.replaceState({ lounge: "work", view: state.workView }, "", hash);
-  }
-}
-
-function openWork(view = "work", trigger = null, { push = true } = {}) {
-  if (!dom.workContent.isConnected) return;
-  if (!dom.workDialog.open) openPanel(dom.workDialog, trigger || state.returnFocus || dom.workLink);
-  renderWorkView(view, { focus: true });
-  if (push && location.hash !== `#${view}`) {
-    history.pushState({ lounge: "work", view }, "", `#${view}`);
-    state.workHistoryPushed = true;
-  }
-  state.workView = view;
-  scheduleIdle();
-}
-
-function openPanel(dialog, trigger = document.activeElement, { returnTo = null } = {}) {
-  if (!dialog) return;
-  const previous = state.activeDialog;
-  state.activeDialog = dialog;
-  const safeTrigger = trigger?.closest?.("dialog") ? dom.exploreOpen : trigger;
-  state.returnFocus = returnTo || safeTrigger || dom.exploreOpen;
-  if (previous && previous !== dialog && previous.open) {
-    previous.close();
-  }
-  if (!dialog.open) {
-    try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
-  }
-  dom.html.classList.add("dialog-open");
-  hideNotes();
-  hideCursorControl();
-  clearTimeout(state.idleTimer);
-  state.idleTimer = null;
-}
-
-function clearWorkHash() {
-  if (location.hash) {
-    history.replaceState(null, "", `${location.pathname}${location.search}`);
-  }
-  state.workView = null;
-  state.workHistoryPushed = false;
-}
-
-function closePanel(dialog) {
-  if (!dialog?.open) return;
-  if (dialog === dom.workDialog) clearWorkHash();
-  dialog.close();
-}
-
-function handleDialogClose(dialog) {
-  if (state.activeDialog === dialog) {
-    state.activeDialog = null;
-    const target = state.returnFocus;
-    state.returnFocus = null;
-    if (!$$("dialog[open]").length) dom.html.classList.remove("dialog-open");
-    if (target && target.isConnected && !target.closest("[hidden]")) {
-      window.setTimeout(() => {
-        if ($$("dialog[open]").length) return;
-        target.focus({ preventScroll: true });
-      }, 0);
-    }
-    scheduleIdle(18000);
-  }
-
-  if (dialog === dom.workDialog) {
-    clearWorkHash();
-  }
-}
-
-function openExplore(trigger = dom.exploreOpen) {
-  openPanel(dom.exploreDialog, trigger, { returnTo: trigger });
-}
-
-function openAbout(trigger = $("#james-control")) {
-  openPanel(dom.aboutDialog, trigger, { returnTo: trigger });
-}
-
-function openHome(trigger = $("#laptop-control")) {
-  openPanel(dom.homeDialog, trigger, { returnTo: trigger });
-}
-
-function updateQuizAvailability() {
-  const visible = state.quizUnlocked;
-  dom.quizLink.hidden = !visible;
-  dom.exploreQuiz.hidden = !visible;
-}
-
-function openQuiz(trigger = dom.exploreQuiz) {
-  updateQuizAvailability();
-  renderQuiz();
-  openPanel(dom.quizDialog, trigger, { returnTo: trigger });
-  scheduleIdle();
-}
-
-/* Flag illustrations are drawn locally, with no external assets. */
-function flagSvg(name) {
-  const stars = (points, fill = "#fff") => points.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join("");
-  const unionJack = `
-    <rect width="30" height="18" fill="#173f87"/>
-    <path d="M0 0 L30 18 M30 0 L0 18" stroke="#fff" stroke-width="4"/>
-    <path d="M0 0 L30 18 M30 0 L0 18" stroke="#c7273b" stroke-width="1.7"/>
-    <path d="M15 0 V18 M0 9 H30" stroke="#fff" stroke-width="6"/>
-    <path d="M15 0 V18 M0 9 H30" stroke="#c7273b" stroke-width="3"/>
-  `;
-  switch (name) {
-    case "australia":
-      return `<svg viewBox="0 0 60 36" role="img" aria-hidden="true"><rect width="60" height="36" fill="#173f87"/><g>${unionJack}</g><path d="M15 20 l1.7 4.2 4.4 .3 -3.4 2.8 1.1 4.3 -3.8 -2.3 -3.8 2.3 1.1 -4.3 -3.4 -2.8 4.4 -.3 z" fill="#fff"/><g>${stars([[47,10,1.4],[51,17,1.6],[44,20,1.2],[49,25,1.1],[53,24,1.5]], "#fff")}</g></svg>`;
-    case "japan":
-      return `<svg viewBox="0 0 60 36" role="img" aria-hidden="true"><rect width="60" height="36" fill="#f8f7f2"/><circle cx="30" cy="18" r="10" fill="#be2b3b"/></svg>`;
-    case "brazil":
-      return `<svg viewBox="0 0 60 36" role="img" aria-hidden="true"><rect width="60" height="36" fill="#1c7c48"/><path d="M30 4 L56 18 L30 32 L4 18 Z" fill="#f2c53c"/><circle cx="30" cy="18" r="8" fill="#214d8f"/><path d="M23 16 C28 13 34 13 38 16" fill="none" stroke="#f6f6f1" stroke-width="2"/></svg>`;
-    case "united-kingdom":
-      return `<svg viewBox="0 0 60 36" role="img" aria-hidden="true"><g transform="scale(2)">${unionJack}</g></svg>`;
-    default:
-      return `<svg viewBox="0 0 60 36" role="img" aria-hidden="true"><rect width="60" height="36" fill="#ccc"/></svg>`;
-  }
-}
-
-const QUIZ_QUESTIONS = [
-  {
-    prompt: "Which flag belongs to Australia?",
-    options: [
-      { flag: "australia", label: "Blue flag with the Union Jack and white stars" },
-      { flag: "brazil", label: "Green flag with a yellow diamond and blue circle" },
-      { flag: "japan", label: "White flag with a red circle" }
-    ],
-    answer: 0,
-    fact: "That’s Australia."
-  },
-  {
-    prompt: "Which flag belongs to Japan?",
-    options: [
-      { flag: "united-kingdom", label: "Blue flag with the Union Jack" },
-      { flag: "japan", label: "White flag with a red circle" },
-      { flag: "australia", label: "Blue flag with white stars" }
-    ],
-    answer: 1,
-    fact: "That’s Japan."
-  },
-  {
-    prompt: "Which flag belongs to Brazil?",
-    options: [
-      { flag: "australia", label: "Blue flag with the Union Jack" },
-      { flag: "united-kingdom", label: "Red, white and blue Union Jack" },
-      { flag: "brazil", label: "Green flag with a yellow diamond" }
-    ],
-    answer: 2,
-    fact: "That’s Brazil."
-  }
-];
-
-let quizState = { index: 0, answered: false, correct: 0, wrong: 0, done: false };
-
-function renderQuiz() {
-  const question = QUIZ_QUESTIONS[quizState.index];
-  if (quizState.done) {
-    dom.quizContent.innerHTML = `
-      <p class="quiz-question">You finished.</p>
-      <p class="quiz-feedback">${quizState.correct} of ${QUIZ_QUESTIONS.length} correct. ${quizState.wrong ? "A few flags got away — that's what replays are for." : "A clean sweep."}</p>
-      <div class="quiz-controls">
-        <button class="panel-button" type="button" data-quiz-replay>Play again</button>
-        <a class="button" href="https://apps.apple.com/us/app/flagbreaker/id1659617282">Open Flagbreaker <span aria-hidden="true">↗</span></a>
-      </div>
-    `;
-    dom.quizContent.querySelector("[data-quiz-replay]")?.addEventListener("click", () => {
-      quizState = { index: 0, answered: false, correct: 0, wrong: 0, done: false };
-      renderQuiz();
-    });
-    return;
-  }
-
-  dom.quizContent.innerHTML = `
-    <p class="quiz-question">${quizState.index + 1} / ${QUIZ_QUESTIONS.length} · ${question.prompt}</p>
-    <div class="flag-options" role="group" aria-label="${question.prompt}">
-      ${question.options.map((option, index) => `<button class="flag-option" type="button" data-quiz-option="${index}" aria-label="Option ${index + 1}: ${option.label}">${flagSvg(option.flag)}<span aria-hidden="true">Option ${index + 1}</span></button>`).join("")}
-    </div>
-    <p class="quiz-feedback" id="quiz-feedback" aria-live="polite"></p>
-    <div class="quiz-controls"><button class="panel-button" type="button" data-quiz-next hidden>Next flag</button></div>
-  `;
-
-  $$("[data-quiz-option]", dom.quizContent).forEach((button) => {
-    button.addEventListener("click", () => {
-      if (quizState.answered) return;
-      const index = Number(button.dataset.quizOption);
-      const correct = index === question.answer;
-      quizState.answered = true;
-      if (correct) quizState.correct += 1;
-      else quizState.wrong += 1;
-      button.classList.add(correct ? "is-correct" : "is-wrong");
-      if (!correct) {
-        const answerButton = $(`[data-quiz-option="${question.answer}"]`, dom.quizContent);
-        answerButton?.classList.add("is-correct");
-      }
-      const feedback = $("#quiz-feedback", dom.quizContent);
-      feedback.textContent = correct ? `Yes — ${question.fact}` : `Not quite. It’s ${question.options[question.answer].label.toLowerCase()}.`;
-      const next = $("[data-quiz-next]", dom.quizContent);
-      next.hidden = false;
-      $$("[data-quiz-option]", dom.quizContent).forEach((optionButton) => { optionButton.disabled = true; });
-      next.focus({ preventScroll: true });
-    });
-  });
-
-  $("[data-quiz-next]", dom.quizContent)?.addEventListener("click", () => {
-    if (quizState.index === QUIZ_QUESTIONS.length - 1) {
-      quizState.done = true;
-    } else {
-      quizState.index += 1;
-      quizState.answered = false;
-    }
-    renderQuiz();
-  });
-}
-
-function openDirectRoute() {
-  const hash = location.hash.replace("#", "");
-  if (hash === "work" || CHAPTERS.some(([id]) => id === hash)) {
-    openWork(hash === "work" ? "work" : hash, dom.workLink, { push: false });
-  }
-}
-
 function playPosterAnimation(id) {
   const group = document.getElementById(`print-${id}`);
   const anim = group?.querySelector(".poster-anim");
@@ -1745,107 +1323,55 @@ function playPosterAnimation(id) {
   return true;
 }
 
-function trapDialogFocus(event) {
-  if (event.key !== "Tab") return;
-  const dialog = state.activeDialog;
-  if (!dialog?.open) return;
-  const focusable = $$(
-    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
-    dialog
-  ).filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
-  if (!focusable.length) {
-    event.preventDefault();
-    dialog.focus();
-    return;
+function scrollToSection(id) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  const heading = section.querySelector("h1, h2");
+  if (heading) heading.tabIndex = -1;
+  section.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+  if (heading) {
+    window.setTimeout(() => heading.focus({ preventScroll: true }), reduced() ? 0 : 380);
   }
-  event.preventDefault();
-  const active = document.activeElement;
-  const index = focusable.indexOf(active);
-  const nextIndex = index === -1
-    ? (event.shiftKey ? focusable.length - 1 : 0)
-    : (index + (event.shiftKey ? -1 : 1) + focusable.length) % focusable.length;
-  focusable[nextIndex].focus();
 }
 
-function setupModalEvents() {
-  document.addEventListener("keydown", trapDialogFocus);
-  $$("dialog").forEach((dialog) => {
-    dialog.addEventListener("close", () => handleDialogClose(dialog));
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) closePanel(dialog);
-    });
-  });
-  $$("[data-close-dialog]").forEach((button) => {
-    button.addEventListener("click", () => closePanel(button.closest("dialog")));
-  });
-
-  dom.workPanelBody.addEventListener("click", (event) => {
-    const chapter = event.target.closest("[data-work-chapter]");
-    if (chapter) {
-      event.preventDefault();
-      openWork(chapter.dataset.workChapter, null, { push: true });
-      return;
-    }
-    const overview = event.target.closest("[data-work-overview]");
-    if (overview) {
-      event.preventDefault();
-      openWork("work", null, { push: true });
-    }
-  });
-
-  dom.workDialog.addEventListener("cancel", () => {
-    clearWorkHash();
-  });
-
-  dom.aboutDialog.addEventListener("click", (event) => {
-    if (event.target === dom.aboutDialog) closePanel(dom.aboutDialog);
-  });
+function scrollToRoom() {
+  const main = document.getElementById("main");
+  if (!main) return;
+  main.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
 }
 
 function setupHeaderEvents() {
   dom.soundToggle.addEventListener("click", () => setSound(!state.sound));
-
-  $$("[data-open-work]").forEach((control) => {
-    control.addEventListener("click", (event) => {
-      event.preventDefault();
-      openWork("work", control);
-    });
-  });
-
-  dom.exploreOpen.addEventListener("click", () => openExplore(dom.exploreOpen));
 }
 
 function setupObjectEvents() {
   const actions = {
-    cats: () => catsAction(),
-    about: () => openAbout($("#james-control")),
-    home: () => openHome($("#laptop-control")),
-    lamp: () => cycleLamp(),
-    spurs: () => cheerSpurs(),
-    padel: () => padelAction(),
-    globe: () => globeAction(),
-    time: () => toggleTheme(),
-    sound: () => setSound(!state.sound),
-    quiz: () => openQuiz(dom.exploreQuiz)
+    cats: () => { scrollToRoom(); catsAction(); },
+    lamp: () => { scrollToRoom(); toggleEveningLight(); },
+    spurs: () => { scrollToRoom(); cheerSpurs(); },
+    padel: () => { scrollToRoom(); padelAction(); },
+    globe: () => { scrollToRoom(); globeAction(); },
+    time: () => { scrollToRoom(); toggleEveningLight(); },
+    sound: () => setSound(!state.sound)
   };
 
   $("#james-control").addEventListener("click", () => {
     hideNotes();
     if (state.paused || reduced()) {
-      openAbout($("#james-control"));
+      scrollToSection("about");
       return;
     }
     waveAtViewer();
-    window.setTimeout(() => openAbout($("#james-control")), 760);
+    window.setTimeout(() => scrollToSection("about"), 760);
   });
 
-  $("#laptop-control").addEventListener("click", () => openHome($("#laptop-control")));
-  $("#lamp-control").addEventListener("click", cycleLamp);
-  $("#switch-control").addEventListener("click", () => {
-    const turningOn = !state.lights;
-    setLights(turningOn, { source: "switch" });
+  $("#lamp-control").addEventListener("click", () => {
+    toggleEveningLight();
     playSound("relay");
-    announce(turningOn ? "Room lights on." : "Room lights off.");
+  });
+  $("#switch-control").addEventListener("click", () => {
+    toggleEveningLight();
+    playSound("relay");
   });
   $("#globe-control").addEventListener("click", globeAction);
   $("#scarf-control").addEventListener("click", cheerSpurs);
@@ -1858,36 +1384,14 @@ function setupObjectEvents() {
   dom.scratchTabby.addEventListener("click", () => scratchCat("tabby"));
 
   $$("[data-action]").forEach((button) => {
-    if (button.dataset.action === "quiz") return;
     button.addEventListener("click", () => {
-      const action = button.dataset.action;
-      const returnTo = dom.exploreOpen;
-      if (dom.exploreDialog.open) closePanel(dom.exploreDialog);
-      if (action === "about") return openAbout(returnTo);
-      if (action === "home") return openHome(returnTo);
-      if (action === "quiz") return openQuiz(returnTo);
-      actions[action]?.();
-    });
-  });
-
-  $$(".poster-control").forEach((button) => {
-    const posterId = button.dataset.poster;
-    const chapterId = posterId === "lehman" ? "lehman-brothers" : posterId;
-    button.addEventListener("click", () => {
-      const poster = document.getElementById(`print-${posterId}`);
-      const animation = playPosterAnimation(posterId);
-      if (state.paused || reduced()) {
-        openWork(chapterId, button);
-        return;
-      }
-      window.setTimeout(() => openWork(chapterId, button), animation ? 460 : 0);
+      actions[button.dataset.action]?.();
     });
   });
 
   $$("#globe-note .note-close, #spurs-note .note-close").forEach((button) => {
     button.addEventListener("click", hideNotes);
   });
-  dom.quizLink.addEventListener("click", () => openQuiz(dom.quizLink));
 
   setupAnticipation();
 }
@@ -1916,7 +1420,10 @@ function waveAtViewer() {
 function setupAnticipation() {
   dom.posterControls.forEach((button) => {
     const poster = document.getElementById(`print-${button.dataset.poster}`);
-    const enter = () => poster?.classList.add("is-anticipated");
+    const enter = () => {
+      poster?.classList.add("is-anticipated");
+      if (!state.paused && !reduced()) playPosterAnimation(button.dataset.poster);
+    };
     const leave = () => poster?.classList.remove("is-anticipated");
     button.addEventListener("pointerenter", enter);
     button.addEventListener("pointerleave", leave);
@@ -1942,9 +1449,6 @@ function setupAnticipation() {
   $("#lamp-control").addEventListener("pointerenter", () => {
     $("#lamp-lights")?.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.18)" }, { filter: "brightness(1)" }], { duration: 650, easing: "ease-in-out" });
   });
-  $("#laptop-control").addEventListener("pointerenter", () => {
-    $("#screen-bulbs")?.animate([{ opacity: 0.8 }, { opacity: 1 }, { opacity: 0.85 }], { duration: 600, easing: "ease-in-out" });
-  });
   $("#globe-control").addEventListener("pointerenter", () => {
     if (state.busyGlobe) return;
     dom.globeImage.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-5deg)" }, { transform: "rotate(0deg)" }], { duration: 520, easing: "ease-in-out" });
@@ -1962,7 +1466,6 @@ function setupTooltips() {
   };
   dom.objectControls.forEach((control) => {
     const show = (event) => {
-      if (state.activeDialog) return;
       if (event?.type === "pointerenter" && !finePointerQuery.matches) return;
       const text = control.dataset.tooltip;
       if (!text) return;
@@ -2012,7 +1515,7 @@ function setupPointerLook() {
   if (!finePointerQuery.matches) return;
   let ticking = false;
   const onMove = (event) => {
-    if (state.activeDialog || state.busyCat || state.paused || reduced()) return;
+    if (state.busyCat || state.paused || reduced()) return;
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
@@ -2176,19 +1679,18 @@ function setupKeyboard() {
       dom.sceneTooltip.hidden = true;
     }
     if (!state.shortcuts || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if ($$("dialog[open]").length) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
 
     const key = event.key.toLowerCase();
     const actions = {
       c: () => catsAction(),
-      l: () => openHome(dom.exploreOpen),
+      l: () => toggleEveningLight(),
       p: () => padelAction(),
       s: () => cheerSpurs(),
       g: () => globeAction(),
-      w: () => openWork("work", dom.workLink),
-      n: () => toggleTheme()
+      w: () => scrollToSection("work"),
+      n: () => toggleEveningLight()
     };
     if (!actions[key]) return;
     event.preventDefault();
@@ -2226,38 +1728,12 @@ function startClock() {
         applySeason();
       }
     }
-    if (state.lights && state.lastAction) {
-      dom.homeLast.textContent = `${state.lastAction.text} · ${sydneyParts().clock}`;
-    }
   }, 60000);
 }
 
 function setupControls() {
-  dom.lightsSwitch.addEventListener("click", () => {
-    const turningOn = !state.lights;
-    setLights(turningOn, { source: "switch" });
-    playSound("relay");
-    announce(turningOn ? "Room lights on." : "Room lights off.");
-  });
-  $("#all-lights-off").addEventListener("click", () => {
-    setLights(false, { source: "all" });
-    playSound("relay");
-    announce("All room lights off.");
-  });
-  dom.lampButtons.forEach((button) => {
-    button.addEventListener("click", () => setLamp(button.dataset.lamp));
-  });
-
-  dom.themeButtons.forEach((button) => {
-    button.addEventListener("click", () => setThemeSetting(button.dataset.themeSetting));
-  });
-
-  dom.homeCats.addEventListener("click", () => {
-    closePanel(dom.homeDialog);
-    catsAction();
-  });
   dom.homeVacuum.addEventListener("click", () => {
-    closePanel(dom.homeDialog);
+    scrollToRoom();
     sendVacuum();
   });
 
@@ -2268,9 +1744,7 @@ function setupControls() {
     announce(state.stringLightsHidden ? "December window lights hidden." : "December window lights on.");
   });
 
-  dom.pauseToggle.addEventListener("click", () => setPaused(!state.paused));
   dom.explorePause.addEventListener("click", () => setPaused(!state.paused));
-  dom.resetRoom.addEventListener("click", resetRoom);
   dom.exploreReset.addEventListener("click", resetRoom);
 
   dom.shortcutsToggle.checked = state.shortcuts;
@@ -2279,11 +1753,6 @@ function setupControls() {
     savePreferences();
     updateShortcutUI();
     announce(state.shortcuts ? "Single-key shortcuts on." : "Single-key shortcuts off.");
-  });
-
-  $("#explore-quiz").addEventListener("click", () => {
-    if (dom.exploreDialog.open) closePanel(dom.exploreDialog);
-    openQuiz(dom.exploreOpen);
   });
 }
 
@@ -2324,7 +1793,7 @@ function setPaused(paused, { announcement = "" } = {}) {
   }
   setPauseAppearance();
   savePreferences();
-  updateDashboard();
+  updateControls();
   if (paused) announce(announcement || "Motion paused. The room is holding still.");
   else {
     announce(announcement || "Motion on.");
@@ -2334,7 +1803,6 @@ function setPaused(paused, { announcement = "" } = {}) {
 }
 
 function resetRoom() {
-  closeAllDialogs();
   cancelIdleMotion();
   cancelVacuum();
   state.catRun += 1;
@@ -2353,22 +1821,16 @@ function resetRoom() {
   state.busyDrawing = false;
   state.vacuumActive = false;
   state.ballInBasket = false;
-  state.quizUnlocked = false;
-  state.lastAction = null;
-  state.returnFocus = dom.exploreOpen;
 
   clearPreferences();
 
   state.cats = "peeking";
   state.catTarget = "peeking";
-  state.lamp = "warm";
-  state.lights = true;
   state.theme = "auto";
-  state.sound = false;
+  state.sound = true;
   state.shortcuts = false;
   state.paused = false;
   state.stringLightsHidden = false;
-  state.lastLit = "warm";
   state.month = query.month ? clampMonth(Number(query.month)) : sydneyParts().month;
   state.seasonal = state.month === 12;
 
@@ -2386,74 +1848,39 @@ function resetRoom() {
   dom.globeImage.style.opacity = "1";
   dom.scratchWhite.hidden = true;
   dom.scratchTabby.hidden = true;
-  dom.pauseToggle.setAttribute("aria-pressed", "false");
   dom.explorePause.setAttribute("aria-pressed", "false");
   dom.html.classList.remove("motion-paused");
   setPauseAppearance();
   applyTheme(effectiveThemeForSetting("auto"), { persist: false });
-  applyLighting({ persist: false });
   applySeason();
   dom.shortcutsToggle.checked = false;
-  updateQuizAvailability();
-  updateSoundUI();
-  updateDashboard();
+  updateControls();
   updateShortcutUI();
-  history.replaceState(null, "", `${location.pathname}${location.search}`);
+  if (location.hash) history.replaceState(null, "", `${location.pathname}${location.search}`);
   setCatButtonsForState("peeking");
-  announce("Room reset. The cats are peeking and the lamp is warm.");
+  announce("Room reset. The cats are peeking and the lamp follows the time of day.");
   scheduleIdle(16000);
-  dom.exploreOpen.focus({ preventScroll: true });
+  dom.exploreReset.focus({ preventScroll: true });
 }
 
-function closeAllDialogs() {
-  $$("dialog[open]").forEach((dialog) => {
-    state.activeDialog = null;
-    dialog.close();
-  });
-  dom.html.classList.remove("dialog-open");
-  state.activeDialog = null;
-  state.returnFocus = null;
-}
-
-function updateDashboard() {
-  dom.homeCats.textContent = state.catTarget === "settled" ? "Call the cats back" : "Let the cats out";
-  dom.exploreCats.textContent = dom.homeCats.textContent;
-  dom.lightsSwitch.setAttribute("aria-checked", String(state.lights));
-  dom.lightsSwitch.querySelector(".switch-label").textContent = state.lights ? "On" : "Off";
-  dom.homeVacuum.textContent = state.vacuumActive ? "Vacuum returning…" : "Send the vacuum";
-  dom.homeVacuum.disabled = state.vacuumActive;
-  dom.vacuumStatus.textContent = state.vacuumActive ? "Cleaning the clear floor." : "Docked.";
-  dom.pauseToggle.setAttribute("aria-pressed", String(state.paused));
-  dom.explorePause.setAttribute("aria-pressed", String(state.paused));
-  dom.seasonSwitch.setAttribute("aria-checked", String(state.seasonal && !state.stringLightsHidden));
-  dom.seasonSwitch.querySelector(".switch-label").textContent = state.seasonal && !state.stringLightsHidden ? "On" : "Off";
-  dom.shortcutsToggle.checked = state.shortcuts;
+function updateControls() {
+  const catLabel = state.catTarget === "settled" ? "Call the cats back" : "Let the cats out";
+  if (dom.exploreCats) dom.exploreCats.textContent = catLabel;
+  if (dom.homeVacuum) {
+    dom.homeVacuum.textContent = state.vacuumActive ? "Vacuum returning…" : "Send the vacuum";
+    dom.homeVacuum.disabled = state.vacuumActive;
+  }
+  if (dom.vacuumStatus) dom.vacuumStatus.textContent = state.vacuumActive ? "Cleaning the clear floor." : "Docked.";
+  if (dom.explorePause) dom.explorePause.setAttribute("aria-pressed", String(state.paused));
+  if (dom.seasonSwitch) {
+    dom.seasonSwitch.setAttribute("aria-checked", String(state.seasonal && !state.stringLightsHidden));
+    dom.seasonSwitch.querySelector(".switch-label").textContent = state.seasonal && !state.stringLightsHidden ? "On" : "Off";
+  }
+  if (dom.shortcutsToggle) dom.shortcutsToggle.checked = state.shortcuts;
   updateSoundUI();
-  updateQuizAvailability();
   dom.stageWorld.dataset.paused = String(state.paused);
   dom.stageWorld.dataset.month = String(state.month);
-}
-
-function setupGlobalEvents() {
-  window.addEventListener("popstate", () => {
-    const hash = location.hash.replace("#", "");
-    if (hash === "work" || CHAPTERS.some(([id]) => id === hash)) {
-      openWork(hash, dom.workLink, { push: false });
-    } else if (dom.workDialog.open) {
-      closePanel(dom.workDialog);
-    }
-  });
-
-  document.addEventListener("click", (event) => {
-    if (performance.now() < state.suppressClickUntil) return;
-    const workLink = event.target.closest("[data-open-work]");
-    if (workLink && !event.defaultPrevented) {
-      event.preventDefault();
-      openWork("work", workLink);
-      return;
-    }
-    if (event.target.closest(".poster-control")) return;
-  });
+  updateLightControls();
 }
 
 function exposeDebugApi() {
@@ -2477,10 +1904,7 @@ function exposeDebugApi() {
         shortcuts: state.shortcuts,
         paused: state.paused,
         vacuum: state.vacuumActive,
-        ball: dom.stageWorld.dataset.ball || "floor",
-        quizUnlocked: state.quizUnlocked,
-        dialog: state.activeDialog?.id || null,
-        workView: state.workView
+        ball: dom.stageWorld.dataset.ball || "floor"
       };
     },
     actions: {
@@ -2491,13 +1915,14 @@ function exposeDebugApi() {
       drawing: animateDrawing,
       reset: resetRoom,
       pause: (on) => setPaused(Boolean(on)),
-      theme: (value) => setThemeSetting(value),
+      theme: (value) => {
+        if (["auto", "day", "evening"].includes(value)) {
+          state.theme = value;
+          applyTheme(effectiveThemeForSetting(value), { persist: true });
+        }
+      },
       sound: (on) => setSound(Boolean(on))
-    },
-    openWork,
-    openHome,
-    openExplore,
-    openQuiz
+    }
   });
 }
 
@@ -2558,8 +1983,7 @@ async function preloadArtwork() {
 }
 
 function prepareInitialUI() {
-  prepareWorkContent();
-  setupModalEvents();
+  if (dom.exploreSection && dom.fallback) dom.exploreSection.after(dom.fallback);
   setupHeaderEvents();
   setupObjectEvents();
   setupTooltips();
@@ -2570,10 +1994,8 @@ function prepareInitialUI() {
   setupKeyboard();
   setupVisibility();
   setupControls();
-  setupGlobalEvents();
 
   applyTheme(effectiveThemeForSetting(state.theme), { persist: false });
-  applyLighting({ persist: false });
   applySeason();
   applyCatStateInstantly(state.catTarget, { persist: false });
   state.catTarget = state.cats || "peeking";
@@ -2582,8 +2004,7 @@ function prepareInitialUI() {
   placeCat(dom.catTabbySettled, CAT_POINTS.tabbySettled, -3);
   updateSoundUI();
   updateShortcutUI();
-  updateQuizAvailability();
-  updateDashboard();
+  updateControls();
   setPauseAppearance();
   dom.scratchWhite.hidden = state.catTarget !== "settled";
   dom.scratchTabby.hidden = state.catTarget !== "settled";
@@ -2627,7 +2048,11 @@ async function boot() {
         updateCurrentView();
       }
     }, 220);
-    openDirectRoute();
+    if (location.hash) {
+      window.requestAnimationFrame(() => {
+        document.querySelector(location.hash)?.scrollIntoView({ block: "start" });
+      });
+    }
     exposeDebugApi();
     if (new URLSearchParams(location.search).get("debug") === "1") {
       dom.html.dataset.debug = "true";

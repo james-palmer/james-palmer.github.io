@@ -54,8 +54,8 @@
     <p class="fallback-lede">Product at Atlassian. Previously at Rokt, JCDecaux, EquiLend and Lehman Brothers.</p>
     <p class="fallback-status" id="fallback-status" role="status" hidden></p>
 
-    <section class="fallback-section" aria-labelledby="fallback-about-title">
-      <h2 id="fallback-about-title">About</h2>
+    <section class="fallback-section" id="about" aria-labelledby="fallback-about-title">
+      <h2 id="fallback-about-title" tabindex="-1">About</h2>
       <div class="about-copy" id="about-copy">
         <p>Hey, I’m James. I grew up in Essex and now live in Sydney with my wife, two kids and two cats. I work in product at Atlassian, support Spurs and will give pretty much any sport a go. I also built an automatic door for the cats. You can try it here.</p>
         <p><a href="https://www.linkedin.com/in/j-palmer/">Connect on LinkedIn <span aria-hidden="true">↗</span></a></p>
@@ -180,7 +180,7 @@
           <header class="masthead">
                     <h1 class="wordmark"><a href="#main" aria-label="James Palmer, home">James Palmer</a></h1>
                     <nav class="primary-nav" aria-label="Primary">
-                      <a class="nav-link icon-link" href="#work" id="work-link" data-open-work aria-label="Work" title="Work">
+                      <a class="nav-link icon-link" href="#work" id="work-link" aria-label="Work" title="Work">
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                           <rect x="3" y="7" width="18" height="13" rx="2.2"/>
                           <path d="M8 7V5.6c0-.9.7-1.6 1.6-1.6h4.8c.9 0 1.6.7 1.6 1.6V7M3 12h18M10 12v2h4v-2"/>
@@ -193,7 +193,7 @@
                           <path d="M8 11.2V17M12 17v-5.8M12 13.6c.6-1 1.5-1.6 2.5-1.6 1.6 0 2.5 1.1 2.5 2.9V17"/>
                         </svg>
                       </a>
-                      <button class="nav-link sound-toggle icon-link" id="sound-toggle" type="button" aria-pressed="false" aria-label="Sound off" title="Sound off">
+                      <button class="nav-link sound-toggle icon-link" id="sound-toggle" type="button" aria-pressed="true" aria-label="Sound on" title="Sound on">
                         <svg class="sound-icon sound-icon-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M4 9.5h3.6L12 6v12l-4.4-3.5H4z" fill="currentColor" stroke="none"/>
                           <path d="M16 9l5 5M21 9l-5 5"/>
@@ -562,7 +562,6 @@
           <button class="object-control cat-scratch cat-scratch-tabby" id="scratch-tabby" type="button" aria-label="Give the tabby cat a scratch" hidden style="left:17%;top:35.2%;width:3%;height:5.2%"></button>
 
           <button class="object-control" id="james-control" type="button" aria-label="Meet James" data-tooltip="Meet James" style="left:47.8%;top:33.3%;width:22.2%;height:49.2%"></button>
-          <button class="object-control" id="laptop-control" type="button" aria-label="Open James’s smart-home panel" data-tooltip="James’s place" style="left:8.7%;top:52.9%;width:11%;height:14.2%"></button>
           <button class="object-control" id="globe-control" type="button" aria-label="Follow James from Essex to Sydney" data-tooltip="Essex to Sydney" style="left:20%;top:46.8%;width:6.3%;height:16.7%"></button>
           <button class="object-control" id="lamp-control" type="button" aria-label="Change the desk lamp colour" data-tooltip="Change the lamp" style="left:26.3%;top:45.5%;width:5.3%;height:19%"></button>
           <button class="object-control" id="switch-control" type="button" aria-label="Toggle room lights" data-tooltip="Room lights" style="left:70%;top:37.8%;width:3%;height:6.4%"></button>
@@ -570,11 +569,11 @@
           <button class="object-control" id="scarf-control" type="button" aria-label="Cheer on the Spurs" data-tooltip="Up the Spurs" style="left:32.8%;top:53.8%;width:5.6%;height:21.3%"></button>
           <button class="object-control" id="padel-control" type="button" aria-label="Hit the padel ball" data-tooltip="Have a hit" style="left:87.6%;top:47.8%;width:8.2%;height:26.2%"></button>
 
-          <button class="object-control poster-control" type="button" aria-label="Open the Lehman Brothers chapter" data-tooltip="Lehman Brothers" data-poster="lehman" style="left:31.7%;top:13.2%;width:7.6%;height:19.8%"></button>
-          <button class="object-control poster-control" type="button" aria-label="Open the EquiLend chapter" data-tooltip="EquiLend" data-poster="equilend" style="left:39.5%;top:13%;width:7.7%;height:19.9%"></button>
-          <button class="object-control poster-control" type="button" aria-label="Open the JCDecaux chapter" data-tooltip="JCDecaux" data-poster="jcdecaux" style="left:47.7%;top:14.1%;width:7.9%;height:19%"></button>
-          <button class="object-control poster-control" type="button" aria-label="Open the Rokt chapter" data-tooltip="Rokt" data-poster="rokt" style="left:55.9%;top:13.4%;width:7.5%;height:19.4%"></button>
-          <button class="object-control poster-control" type="button" aria-label="Open the Atlassian chapter, current role" data-tooltip="Atlassian · Current" data-poster="atlassian" style="left:63.8%;top:13.4%;width:7.9%;height:19.6%"></button>
+          <a class="object-control poster-control" href="https://en.wikipedia.org/wiki/Lehman_Brothers" target="_blank" rel="noopener noreferrer" aria-label="Open the Lehman Brothers page on Wikipedia" data-tooltip="Lehman Brothers" data-poster="lehman" style="left:31.7%;top:13.2%;width:7.6%;height:19.8%"></a>
+          <a class="object-control poster-control" href="https://www.equilend.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the EquiLend website" data-tooltip="EquiLend" data-poster="equilend" style="left:39.5%;top:13%;width:7.7%;height:19.9%"></a>
+          <a class="object-control poster-control" href="https://www.jcdecaux.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the JCDecaux website" data-tooltip="JCDecaux" data-poster="jcdecaux" style="left:47.7%;top:14.1%;width:7.9%;height:19%"></a>
+          <a class="object-control poster-control" href="https://www.rokt.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the Rokt website" data-tooltip="Rokt" data-poster="rokt" style="left:55.9%;top:13.4%;width:7.5%;height:19.4%"></a>
+          <a class="object-control poster-control" href="https://www.atlassian.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the Atlassian website" data-tooltip="Atlassian" data-poster="atlassian" style="left:63.8%;top:13.4%;width:7.9%;height:19.6%"></a>
 
           <div class="object-note spurs-note" id="spurs-note" role="status" hidden>
             <button class="note-close" type="button" aria-label="Close the Spurs note">×</button>
@@ -584,7 +583,6 @@
             <button class="note-close" type="button" aria-label="Close the globe note">×</button>
             <strong>Made in Essex. Now based in Sydney.</strong>
             <p><a href="https://apps.apple.com/us/app/flagbreaker/id1659617282">Flagbreaker <span aria-hidden="true">↗</span></a></p>
-            <button class="text-button" id="quiz-link" type="button">Play the flag quiz</button>
           </div>
 
           <div class="scarf-fringe" aria-hidden="true">
@@ -613,147 +611,56 @@
           <button type="button" data-room-view="door">Door</button>
         </nav>
 
-        <button class="explore-open" id="explore-open" type="button">
+        <a class="explore-open" id="explore-open" href="#explore">
           <span class="explore-mark" aria-hidden="true">✦</span> Explore the room
-        </button>
+        </a>
         </div>
       </div>
     </main>
   </div>
 
-  <dialog class="panel work-dialog" id="work-dialog" aria-labelledby="work-dialog-title">
-    <div class="panel-head">
-      <p class="panel-kicker" id="work-dialog-title">Work</p>
-      <button class="panel-close" type="button" data-close-dialog aria-label="Close work">×</button>
+  <section class="explore-section" id="explore" aria-labelledby="explore-title">
+    <p class="panel-kicker">Explore</p>
+    <h2 id="explore-title">Everything here has a job, or a story.</h2>
+    <p class="panel-lede">Use the objects in the room, or pick an action here. Nothing is hiding important content.</p>
+    <div class="explore-actions">
+      <button type="button" data-action="cats" id="explore-cats">Let the cats out</button>
+      <a href="#about">Meet James</a>
+      <a href="#work">Read work</a>
+      <button type="button" data-action="spurs">Cheer on the Spurs</button>
+      <button type="button" data-action="padel">Hit the padel ball</button>
+      <button type="button" data-action="globe">Trace Essex to Sydney</button>
+      <button type="button" data-action="time">Switch day or evening</button>
+      <button type="button" data-action="sound">Mute sound</button>
+      <button type="button" id="home-vacuum">Send the vacuum</button>
     </div>
-    <div class="panel-body" id="work-panel-body"></div>
-  </dialog>
+    <p class="micro-status" id="vacuum-status" role="status"></p>
 
-  <dialog class="panel about-dialog" id="about-dialog" aria-labelledby="about-title">
-    <div class="panel-head">
-      <p class="panel-kicker">About</p>
-      <button class="panel-close" type="button" data-close-dialog aria-label="Close about">×</button>
-    </div>
-    <div class="panel-body">
-      <h2 id="about-title">Hey, I’m James.</h2>
-      <div id="about-copy-target"></div>
-    </div>
-  </dialog>
-
-  <dialog class="panel home-dialog" id="home-dialog" aria-labelledby="home-title">
-    <div class="panel-head">
-      <p class="panel-kicker">James’s place</p>
-      <button class="panel-close" type="button" data-close-dialog aria-label="Close James’s place">×</button>
-    </div>
-    <div class="panel-body">
-      <h2 id="home-title">A small smart home, simulated.</h2>
-      <p class="panel-lede">This is a playful simulation of my Home Assistant setup. It never connects to a real home and never asks for device access.</p>
-
-      <section class="home-block" aria-labelledby="lights-heading">
-        <h3 id="lights-heading">Lights</h3>
-        <div class="home-row">
-          <span>Room lights</span>
-          <button class="switch" id="lights-switch" type="button" role="switch" aria-checked="true"><span></span><span class="switch-label">On</span></button>
-        </div>
-        <div class="segmented" role="group" aria-label="Desk lamp colour">
-          <button type="button" data-lamp="warm" aria-pressed="true">Warm</button>
-          <button type="button" data-lamp="pink" aria-pressed="false">Pink</button>
-          <button type="button" data-lamp="blue" aria-pressed="false">Blue</button>
-          <button type="button" data-lamp="off" aria-pressed="false">Off</button>
-        </div>
-        <button class="panel-button quiet-button" id="all-lights-off" type="button">Turn off all lights</button>
-        <p class="last-action" id="home-last">Lamp on · warm</p>
-      </section>
-
-      <section class="home-block" aria-labelledby="time-heading">
-        <h3 id="time-heading">Sydney light</h3>
-        <div class="segmented" role="group" aria-label="Time of day">
-          <button type="button" data-theme-setting="auto" aria-pressed="true">Auto</button>
-          <button type="button" data-theme-setting="day" aria-pressed="false">Day</button>
-          <button type="button" data-theme-setting="evening" aria-pressed="false">Evening</button>
-        </div>
-        <p class="time-note" id="sydney-time">Sydney time, auto.</p>
-      </section>
-
-      <section class="home-block" aria-labelledby="home-doors-heading">
-        <h3 id="home-doors-heading">Doors and floors</h3>
-        <div class="home-actions">
-          <button class="panel-button" id="home-cats" type="button">Let the cats out</button>
-          <button class="panel-button" id="home-vacuum" type="button">Send the vacuum</button>
-        </div>
-        <p class="micro-status" id="vacuum-status" role="status"></p>
-      </section>
-
-      <section class="home-block" id="season-block" aria-labelledby="season-heading" hidden>
-        <h3 id="season-heading">December</h3>
-        <div class="home-row">
-          <span>Window lights</span>
-          <button class="switch" id="season-switch" type="button" role="switch" aria-checked="true"><span></span><span class="switch-label">On</span></button>
-        </div>
-      </section>
-
-      <details class="home-story">
-        <summary>Why automate a cat door?</summary>
-        <p>“I automated a door for my cats. I could have just opened it myself. But where’s the fun in that?”</p>
-        <p>The real setup runs on Home Assistant. Here, the relay click, lights and cat door are all part of the room.</p>
-      </details>
-
-      <div class="panel-actions">
-        <button class="panel-button quiet-button" id="pause-toggle" type="button" aria-pressed="false">Pause motion</button>
-        <button class="panel-button quiet-button" id="reset-room" type="button">Reset room</button>
+    <section class="home-block" id="season-block" aria-labelledby="season-heading" hidden>
+      <h3 id="season-heading">December</h3>
+      <div class="home-row">
+        <span>Window lights</span>
+        <button class="switch" id="season-switch" type="button" role="switch" aria-checked="true"><span></span><span class="switch-label">On</span></button>
       </div>
-    </div>
-  </dialog>
+    </section>
 
-  <dialog class="panel explore-dialog" id="explore-dialog" aria-labelledby="explore-title">
-    <div class="panel-head">
-      <p class="panel-kicker">Explore</p>
-      <button class="panel-close" type="button" data-close-dialog aria-label="Close explore">×</button>
-    </div>
-    <div class="panel-body">
-      <h2 id="explore-title">Everything here has a job, or a story.</h2>
-      <p class="panel-lede">Use the objects in the room, or pick an action here. Nothing is hiding important content.</p>
-      <div class="explore-actions">
-        <button type="button" data-action="cats" id="explore-cats">Let the cats out</button>
-        <button type="button" data-action="about">Meet James</button>
-        <button type="button" data-open-work>Read work</button>
-        <button type="button" data-action="home">Open James’s place</button>
-        <button type="button" data-action="lamp">Change the lamp</button>
-        <button type="button" data-action="spurs">Cheer on the Spurs</button>
-        <button type="button" data-action="padel">Hit the padel ball</button>
-        <button type="button" data-action="globe">Trace Essex to Sydney</button>
-        <button type="button" data-action="time">Switch day or evening</button>
-        <button type="button" data-action="sound">Toggle sound</button>
-        <button type="button" data-action="quiz" id="explore-quiz" hidden>Play the flag quiz</button>
-      </div>
-      <section class="shortcut-block" aria-labelledby="shortcut-title">
-        <h3 id="shortcut-title">Single-key shortcuts</h3>
-        <label class="check-row">
-          <input type="checkbox" id="shortcuts-toggle">
-          <span>Enable shortcuts</span>
-        </label>
-        <p class="shortcut-list">C cats · L lights · P padel · S Spurs · G globe · W work · N day or evening</p>
-        <p class="fine-print">Shortcuts ignore typing, modified keys and open panels.</p>
-      </section>
-      <div class="panel-actions">
-        <button class="panel-button quiet-button" id="explore-pause" type="button" aria-pressed="false">Pause motion</button>
-        <button class="panel-button quiet-button" id="explore-reset" type="button">Reset room</button>
-      </div>
-    </div>
-  </dialog>
+    <section class="shortcut-block" aria-labelledby="shortcut-title">
+      <h3 id="shortcut-title">Single-key shortcuts</h3>
+      <label class="check-row">
+        <input type="checkbox" id="shortcuts-toggle">
+        <span>Enable shortcuts</span>
+      </label>
+      <p class="shortcut-list">C cats · L evening lamp · P padel · S Spurs · G globe · W work · N day or evening</p>
+      <p class="fine-print">Shortcuts ignore typing, modified keys and open panels.</p>
+    </section>
 
-  <dialog class="panel quiz-dialog" id="quiz-dialog" aria-labelledby="quiz-title">
-    <div class="panel-head">
-      <p class="panel-kicker">Flagbreaker · tiny edition</p>
-      <button class="panel-close" type="button" data-close-dialog aria-label="Close the flag quiz">×</button>
+    <p class="time-note" id="sydney-time">Sydney time, auto.</p>
+    <div class="panel-actions">
+      <button class="panel-button quiet-button" id="explore-pause" type="button" aria-pressed="false">Pause motion</button>
+      <button class="panel-button quiet-button" id="explore-reset" type="button">Reset room</button>
     </div>
-    <div class="panel-body">
-      <h2 id="quiz-title">A small flag quiz</h2>
-      <p class="panel-lede">The real game is on the App Store. This one lives behind the globe and lets you leave whenever you like.</p>
-      <div id="quiz-content"></div>
-      <p class="quiz-footer"><a href="https://apps.apple.com/us/app/flagbreaker/id1659617282">Play Flagbreaker on the App Store <span aria-hidden="true">↗</span></a></p>
-    </div>
-  </dialog>
+    <p class="back-to-room"><a href="#main">Back to the room <span aria-hidden="true">↑</span></a></p>
+  </section>
 
   <p class="sr-only" id="live" aria-live="polite"></p>
   <script type="module" src="lounge/app.js"></script>
